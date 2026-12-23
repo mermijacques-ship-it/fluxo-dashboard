@@ -873,6 +873,80 @@
       padding: 24px;
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
     }
+    .main-tabs-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.375rem;
+      padding-top: 0.25rem;
+    }
+    .main-tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      padding: 0.4375rem 0.875rem;
+      border-radius: 0.5rem;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted-foreground);
+      font-size: 0.75rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), color 150ms var(--ease-out), transform 120ms var(--ease-out);
+    }
+    .main-tab-btn:active {
+      transform: scale(0.97);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .main-tab-btn:hover {
+        color: var(--foreground);
+        border-color: var(--border-strong);
+      }
+    }
+    .main-tab-btn.active {
+      background: var(--muted);
+      color: var(--foreground);
+      border-color: var(--border-strong);
+      font-weight: 600;
+    }
+    .alerts-series-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      padding: 0.3125rem 0.625rem;
+      border-radius: 0.375rem;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted-foreground);
+      font-size: 0.72rem;
+      font-family: "Fira Code", ui-monospace, monospace;
+      cursor: pointer;
+      transition: border-color 150ms var(--ease-out), color 150ms var(--ease-out), background-color 150ms var(--ease-out);
+    }
+    .alerts-series-pill.active {
+      background: var(--muted);
+      color: var(--foreground);
+      border-color: var(--border-strong);
+    }
+    .alerts-chart-wrap {
+      position: relative;
+      width: 100%;
+      min-height: 290px;
+      overflow-x: auto;
+    }
+    .alerts-tooltip {
+      position: absolute;
+      z-index: 40;
+      pointer-events: none;
+      max-width: 300px;
+      background: rgba(17, 17, 20, 0.96);
+      border: 1px solid var(--border-strong);
+      border-radius: 0.625rem;
+      padding: 0.625rem 0.75rem;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+      font-size: 0.72rem;
+      color: var(--foreground);
+    }
   </style>
 </head>
 <body class="antialiased">
@@ -963,9 +1037,21 @@
 
       <!-- Inline Feedback Banner for Refresh / Relay Errors -->
       <div id="refresh-feedback" role="status" aria-live="polite" class="hidden rounded-lg border px-3 py-2 text-xs font-mono flex flex-wrap items-center justify-between gap-2"></div>
+
+      <!-- Navigation principale par onglets -->
+      <nav id="main-tabs-bar" class="main-tabs-bar" role="tablist" aria-label="Vues principales du terminal">
+        <button type="button" id="tab-btn-capital" role="tab" aria-selected="true" aria-controls="view-capital" onclick="setActiveMainTab('capital')" class="main-tab-btn active">
+          <span>Terminal Capital</span>
+        </button>
+        <button type="button" id="tab-btn-alerts" role="tab" aria-selected="false" aria-controls="view-alerts" onclick="setActiveMainTab('alerts')" class="main-tab-btn">
+          <span>Alertes &amp; Paper MyStake</span>
+          <span id="tab-alerts-badge" class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-400 border border-sky-500/20 font-mono text-[10px]">0</span>
+        </button>
+      </nav>
     </header>
 
     <main class="space-y-5">
+      <div id="view-capital" class="space-y-5">
 
       <!-- Tier 1 : 3 Métriques Prioritaires du Coup d'Œil Matinal (Capital Net · PnL Brut · Paris en Cours) -->
       <section aria-label="Indicateurs principaux" class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -1460,6 +1546,187 @@
           </table>
         </div>
       </section>
+      </div>
+
+      <!-- Nouvel onglet : Suivi & Comparateur Universel des Alertes MyStake (Option B) -->
+      <div id="view-alerts" class="hidden space-y-5" role="tabpanel" aria-labelledby="tab-btn-alerts">
+        <section aria-label="Filtres alertes MyStake" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="ctrl-group" role="group" aria-label="Fenêtre des alertes">
+              <button type="button" id="al-win-7" onclick="setAlertWindow('7')" class="ctrl-btn">7j</button>
+              <button type="button" id="al-win-14" onclick="setAlertWindow('14')" class="ctrl-btn">14j</button>
+              <button type="button" id="al-win-30" onclick="setAlertWindow('30')" class="ctrl-btn">30j</button>
+              <button type="button" id="al-win-ALL" onclick="setAlertWindow('ALL')" class="ctrl-btn active">Tout</button>
+            </div>
+            <div class="ctrl-group" role="group" aria-label="Unité comparative">
+              <button type="button" id="al-unit-U" onclick="setAlertUnit('U')" class="ctrl-btn active">Unités (1u)</button>
+              <button type="button" id="al-unit-EUR" onclick="setAlertUnit('EUR')" class="ctrl-btn">Euros (€)</button>
+            </div>
+            <select id="alerts-cat-select" onchange="setAlertCat(this.value)" aria-label="Filtrer par catégorie de décision">
+              <option value="ALL">Toutes catégories</option>
+              <option value="TAKEN">Pris réellement</option>
+              <option value="MISSED">Manqués (Solde · Sommeil · Déco · Bot)</option>
+              <option value="FILTERED">Rejetés filtres (Pinnacle · Strat. · Expo)</option>
+              <option value="LOW_BALANCE">Solde insuffisant</option>
+              <option value="SLEEP_MODE">Mode sommeil</option>
+              <option value="LOGGED_OUT">Session déconnectée</option>
+              <option value="EXEC_FAILED">Échec exécution bot</option>
+              <option value="PINNACLE_FILTERED">Filtre EV Pinnacle &lt; 0 %</option>
+              <option value="STRATEGY_FILTERED">Filtre stratégie</option>
+              <option value="EXPOSURE_CAP">Cap exposition match</option>
+              <option value="PENDING_EXEC">En attente exécution</option>
+            </select>
+            <select id="alerts-res-select" onchange="setAlertRes(this.value)" aria-label="Filtrer par statut résultat">
+              <option value="ALL">Tous statuts</option>
+              <option value="RESOLVED">Résolus (W/L/V)</option>
+              <option value="WON">Gagnés</option>
+              <option value="LOST">Perdus</option>
+              <option value="VOID">Nuls / Remb.</option>
+              <option value="PENDING">En attente / Non résolu</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-2 min-w-0">
+            <input type="text" id="alerts-search" oninput="setAlertSearch(this.value)" placeholder="Rechercher match, sélection, motif..." class="text-xs font-mono" style="min-width:210px;" />
+            <span id="alerts-meta-badge" class="text-xs font-mono text-[var(--muted-foreground)] whitespace-nowrap">0 alerte</span>
+          </div>
+        </section>
+
+        <!-- 4 Cartes KPI comparatives -->
+        <section aria-label="Synthèse comparative alertes MyStake" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="kpi-card-compact">
+            <div class="flex items-baseline justify-between gap-2">
+              <span class="text-xs text-[var(--muted-foreground)] font-medium inline-flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block shrink-0"></span>
+                <span>Pris réellement</span>
+              </span>
+              <span id="al-kpi-taken-cnt" class="text-xs font-mono text-[var(--muted-foreground)] whitespace-nowrap">0 / 0</span>
+            </div>
+            <div id="al-kpi-taken-pnl" class="text-xl font-semibold text-emerald-400 mt-1.5 font-mono whitespace-nowrap kpi-display">+0,00 u</div>
+            <div id="al-kpi-taken-sub" class="text-xs text-[var(--muted-foreground)] mt-1 font-mono">Yield +0,0 % · CLV n/d</div>
+          </div>
+
+          <div class="kpi-card-compact">
+            <div class="flex items-baseline justify-between gap-2">
+              <span class="text-xs text-[var(--muted-foreground)] font-medium inline-flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-violet-400 inline-block shrink-0"></span>
+                <span>Manqués (Solde · Bot)</span>
+              </span>
+              <span id="al-kpi-missed-cnt" class="text-xs font-mono text-[var(--muted-foreground)] whitespace-nowrap">0 / 0</span>
+            </div>
+            <div id="al-kpi-missed-pnl" class="text-xl font-semibold text-violet-400 mt-1.5 font-mono whitespace-nowrap kpi-display">+0,00 u</div>
+            <div id="al-kpi-missed-sub" class="text-xs text-[var(--muted-foreground)] mt-1 font-mono">Yield +0,0 % · CLV n/d</div>
+          </div>
+
+          <div class="kpi-card-compact">
+            <div class="flex items-baseline justify-between gap-2">
+              <span class="text-xs text-[var(--muted-foreground)] font-medium inline-flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-rose-400 inline-block shrink-0"></span>
+                <span>Rejetés par filtres</span>
+              </span>
+              <span id="al-kpi-filtered-cnt" class="text-xs font-mono text-[var(--muted-foreground)] whitespace-nowrap">0 / 0</span>
+            </div>
+            <div id="al-kpi-filtered-pnl" class="text-xl font-semibold text-rose-400 mt-1.5 font-mono whitespace-nowrap kpi-display">+0,00 u</div>
+            <div id="al-kpi-filtered-sub" class="text-xs text-[var(--muted-foreground)] mt-1 font-mono">Yield +0,0 % · CLV n/d</div>
+          </div>
+
+          <div class="kpi-card-compact">
+            <div class="flex items-baseline justify-between gap-2">
+              <span class="text-xs text-[var(--muted-foreground)] font-medium inline-flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-sky-400 inline-block shrink-0"></span>
+                <span>Benchmark toutes alertes</span>
+              </span>
+              <span id="al-kpi-all-cnt" class="text-xs font-mono text-[var(--muted-foreground)] whitespace-nowrap">0 / 0</span>
+            </div>
+            <div id="al-kpi-all-pnl" class="text-xl font-semibold text-sky-400 mt-1.5 font-mono whitespace-nowrap kpi-display">+0,00 u</div>
+            <div id="al-kpi-all-sub" class="text-xs text-[var(--muted-foreground)] mt-1 font-mono">Couverture scores : 0 %</div>
+          </div>
+        </section>
+
+        <!-- Graphique comparatif multi-courbes -->
+        <section id="alerts-chart-card" aria-label="Courbes comparatives Paper PnL MyStake" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+            <div>
+              <h2 class="text-base font-semibold text-[var(--foreground)]">Comparateur de trajectoires — Réel vs Paper MyStake</h2>
+              <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+                Compare la performance des alertes réellement prises, manquées (solde/sommeil/bot) et rejetées par les filtres Pinnacle/stratégie.
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" id="al-ser-taken" onclick="toggleAlertSeries('taken')" class="alerts-series-pill active">
+                <span class="w-2.5 h-0.5 bg-emerald-400 inline-block"></span><span>Pris</span>
+              </button>
+              <button type="button" id="al-ser-all" onclick="toggleAlertSeries('all')" class="alerts-series-pill active">
+                <span class="w-2.5 h-0.5 bg-sky-400 inline-block"></span><span>Toutes</span>
+              </button>
+              <button type="button" id="al-ser-eligible" onclick="toggleAlertSeries('eligible')" class="alerts-series-pill active">
+                <span class="w-2.5 h-0.5 bg-violet-400 inline-block"></span><span>Éligibles</span>
+              </button>
+              <button type="button" id="al-ser-filtered" onclick="toggleAlertSeries('filtered')" class="alerts-series-pill active">
+                <span class="w-2.5 h-0.5 bg-rose-400 inline-block"></span><span>Rejetés</span>
+              </button>
+            </div>
+          </div>
+          <div id="alerts-chart-box" class="alerts-chart-wrap">
+            <div id="alerts-tooltip" class="alerts-tooltip hidden"></div>
+          </div>
+        </section>
+
+        <!-- Tableau synthèse par catégorie -->
+        <section aria-label="Synthèse par catégorie d'alerte MyStake" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-semibold text-[var(--foreground)]">Performance par catégorie de décision</h2>
+            <span class="text-xs font-mono text-[var(--muted-foreground)]">Résultats officiels `bets` + scores gratuits (365scores / LiveScore / ESPN)</span>
+          </div>
+          <div class="table-scroll-wrap overflow-x-auto rounded-lg border border-[var(--border)]">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead class="bg-[var(--muted)] text-[var(--muted-foreground)] font-medium border-b border-[var(--border)]">
+                <tr>
+                  <th class="p-2.5 whitespace-nowrap">Catégorie</th>
+                  <th class="p-2.5 text-right whitespace-nowrap">Alertes</th>
+                  <th class="p-2.5 text-right whitespace-nowrap">Résolus</th>
+                  <th class="p-2.5 text-center whitespace-nowrap">W / L / V</th>
+                  <th class="p-2.5 text-right whitespace-nowrap">Hit %</th>
+                  <th class="p-2.5 text-right whitespace-nowrap">PnL (u)</th>
+                  <th class="p-2.5 text-right whitespace-nowrap">Yield (u)</th>
+                  <th class="p-2.5 text-right whitespace-nowrap">PnL (€)</th>
+                  <th class="p-2.5 text-right whitespace-nowrap">EV Crois.</th>
+                  <th class="p-2.5 text-right whitespace-nowrap">EV Pin.</th>
+                  <th class="p-2.5 text-right whitespace-nowrap">Closing CLV</th>
+                </tr>
+              </thead>
+              <tbody id="alerts-cat-tbody" class="divide-y divide-[var(--border)] font-mono"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Journal détaillé des alertes MyStake -->
+        <section aria-label="Journal détaillé des alertes MyStake" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-semibold text-[var(--foreground)]">Journal des alertes MyStake</h2>
+            <span id="alerts-log-count" class="text-xs font-mono text-[var(--muted-foreground)]">0 affichée(s)</span>
+          </div>
+          <div class="table-scroll-wrap overflow-x-auto max-h-96 rounded-lg border border-[var(--border)]">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead class="bg-[var(--muted)] text-[var(--muted-foreground)] sticky top-0 z-10 font-medium border-b border-[var(--border)]">
+                <tr>
+                  <th class="p-2.5 whitespace-nowrap">Date</th>
+                  <th class="p-2.5 whitespace-nowrap">Sport</th>
+                  <th class="p-2.5">Match &amp; Sélection</th>
+                  <th class="p-2.5 text-right whitespace-nowrap">Cote</th>
+                  <th class="p-2.5 text-right whitespace-nowrap">EV Crois.</th>
+                  <th class="p-2.5 text-right whitespace-nowrap">EV Pin.</th>
+                  <th class="p-2.5 text-right whitespace-nowrap">CLV</th>
+                  <th class="p-2.5 text-center whitespace-nowrap">Catégorie</th>
+                  <th class="p-2.5 text-center whitespace-nowrap">Score</th>
+                  <th class="p-2.5 text-center whitespace-nowrap">Résultat</th>
+                  <th class="p-2.5 text-right whitespace-nowrap">PnL</th>
+                </tr>
+              </thead>
+              <tbody id="alerts-log-tbody" class="divide-y divide-[var(--border)] font-mono"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
 
     </main>
 
@@ -1479,7 +1746,7 @@
         <span id="footer-tel-badge" class="px-2 py-0.5 rounded border bg-amber-500/10 text-amber-400 border-amber-500/20">TÉLÉMÉTRIE OS STEALTH : N/A (IDLE)</span>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <span>SYNC MIROIR : <strong id="footer-sync-ts" class="text-slate-300">2026-11-25 21:39:26</strong></span>
+        <span>SYNC MIROIR : <strong id="footer-sync-ts" class="text-slate-300">2026-12-23 03:05:07</strong></span>
         <span id="footer-sync-age" class="px-2 py-0.5 rounded border bg-[var(--muted)] border-[var(--border)] text-slate-300 whitespace-nowrap">instantané</span>
       </div>
     </footer>
@@ -1501,6 +1768,7 @@
   <script>
     const allBets = [];
     const allPending = [];
+    const allMystakeAlerts = [];
     let baseCap = 0.0;
     let initWorld = 0.0;
     let initFrance = 0.0;
@@ -1509,7 +1777,7 @@
     let worldSub = 0.0;
     let franceSub = 0.0;
     let subDateStr = null;
-    let snapshotGeneratedIso = "2026-11-25T21:39:26";
+    let snapshotGeneratedIso = "2026-12-23T03:05:07";
     let lyceeSyncIso = "";
     let lyceeBotPid = "N/A";
     let lyceePageState = "IDLE";
@@ -1554,7 +1822,17 @@
       sport: 'ALL',
       status: 'ALL',
       sort: 'DESC',
-      search: ''
+      search: '',
+      mainTab: 'capital',
+      alertWindow: 'ALL',
+      alertUnit: 'U',
+      alertCat: 'ALL',
+      alertRes: 'ALL',
+      alertSearch: '',
+      alertShowTaken: true,
+      alertShowAll: true,
+      alertShowEligible: true,
+      alertShowFiltered: true
     };
 
     let state = Object.assign({}, DEFAULT_STATE);
@@ -2430,6 +2708,506 @@
       renderAnalyticsTables(scopeBets, pfLabel + sportSuffix);
       renderHistoryTable(traj.series, scopePending);
       updateFooterFreshness();
+      updateAlertsTabBadge();
+      if (state.mainTab === 'alerts') {
+        renderAlertsTab();
+      }
+    }
+
+    const ALERT_CAT_META = {
+      TAKEN: { label: 'Pris réellement', shortLabel: 'Pris', cls: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20', group: 'TAKEN' },
+      LOW_BALANCE: { label: 'Solde insuffisant', shortLabel: 'Solde bas', cls: 'bg-amber-500/10 text-amber-400 border-amber-500/20', group: 'MISSED' },
+      SLEEP_MODE: { label: 'Mode sommeil', shortLabel: 'Sommeil', cls: 'bg-indigo-500/10 text-indigo-300 border-indigo-500/20', group: 'MISSED' },
+      LOGGED_OUT: { label: 'Session déconnectée', shortLabel: 'Déconnecté', cls: 'bg-orange-500/10 text-orange-300 border-orange-500/20', group: 'MISSED' },
+      EXEC_FAILED: { label: 'Échec exécution bot', shortLabel: 'Échec bot', cls: 'bg-violet-500/10 text-violet-300 border-violet-500/20', group: 'MISSED' },
+      PINNACLE_FILTERED: { label: 'Filtre EV Pinnacle < 0 %', shortLabel: 'Filtre Pin.', cls: 'bg-rose-500/10 text-rose-400 border-rose-500/20', group: 'FILTERED' },
+      STRATEGY_FILTERED: { label: 'Filtre stratégie', shortLabel: 'Stratégie', cls: 'bg-pink-500/10 text-pink-300 border-pink-500/20', group: 'FILTERED' },
+      EXPOSURE_CAP: { label: 'Cap exposition match', shortLabel: 'Cap expo.', cls: 'bg-fuchsia-500/10 text-fuchsia-300 border-fuchsia-500/20', group: 'FILTERED' },
+      PENDING_EXEC: { label: 'En attente exécution', shortLabel: 'En attente', cls: 'bg-sky-500/10 text-sky-300 border-sky-500/20', group: 'PENDING' }
+    };
+
+    function getAlertCatMeta(cat) {
+      const k = String(cat || 'PENDING_EXEC').toUpperCase();
+      return ALERT_CAT_META[k] || { label: k, shortLabel: k, cls: 'bg-[var(--muted)] text-[var(--muted-foreground)] border-[var(--border)]', group: 'MISSED' };
+    }
+
+    function isAlertResolved(a) {
+      const ps = String((a && a.ps) || '').toUpperCase();
+      return ps === 'WON' || ps === 'LOST' || ps === 'VOID' || ps === 'PUSH' || ps === 'HALF_WON' || ps === 'HALF_LOST' || ps === 'CASHOUT';
+    }
+
+    function updateAlertsTabBadge() {
+      const badge = document.getElementById('tab-alerts-badge');
+      if (badge) badge.textContent = String(allMystakeAlerts.length);
+    }
+
+    function syncMainTabUi() {
+      const isAlerts = state.mainTab === 'alerts';
+      const vCap = document.getElementById('view-capital');
+      const vAl = document.getElementById('view-alerts');
+      const bCap = document.getElementById('tab-btn-capital');
+      const bAl = document.getElementById('tab-btn-alerts');
+      if (vCap) vCap.classList.toggle('hidden', isAlerts);
+      if (vAl) vAl.classList.toggle('hidden', !isAlerts);
+      if (bCap) {
+        bCap.className = 'main-tab-btn' + (!isAlerts ? ' active' : '');
+        bCap.setAttribute('aria-selected', !isAlerts ? 'true' : 'false');
+      }
+      if (bAl) {
+        bAl.className = 'main-tab-btn' + (isAlerts ? ' active' : '');
+        bAl.setAttribute('aria-selected', isAlerts ? 'true' : 'false');
+      }
+    }
+
+    function setActiveMainTab(tabName) {
+      state.mainTab = (tabName === 'alerts') ? 'alerts' : 'capital';
+      syncMainTabUi();
+      if (state.mainTab === 'alerts') {
+        renderAlertsTab();
+      } else if (_lastTraj) {
+        renderChart(_lastTraj);
+        updatePortfolioClipOverlay();
+      }
+      persistState();
+    }
+
+    function setAlertWindow(winVal) {
+      state.alertWindow = String(winVal || 'ALL');
+      renderAlertsTab();
+    }
+    function setAlertUnit(unitVal) {
+      state.alertUnit = (unitVal === 'EUR') ? 'EUR' : 'U';
+      renderAlertsTab();
+    }
+    function setAlertCat(catVal) {
+      state.alertCat = String(catVal || 'ALL');
+      renderAlertsTab();
+    }
+    function setAlertRes(resVal) {
+      state.alertRes = String(resVal || 'ALL');
+      renderAlertsTab();
+    }
+    function setAlertSearch(q) {
+      state.alertSearch = String(q || '');
+      renderAlertsTab();
+    }
+    function toggleAlertSeries(seriesKey) {
+      if (seriesKey === 'taken') state.alertShowTaken = !state.alertShowTaken;
+      if (seriesKey === 'all') state.alertShowAll = !state.alertShowAll;
+      if (seriesKey === 'eligible') state.alertShowEligible = !state.alertShowEligible;
+      if (seriesKey === 'filtered') state.alertShowFiltered = !state.alertShowFiltered;
+      renderAlertsTab();
+    }
+
+    function fmtUnitsJS(val) {
+      const num = Number(val) || 0;
+      if (Math.abs(num) < 1e-9) return '+0,00 u';
+      const sign = num > 0 ? '+' : '';
+      return sign + num.toFixed(2).replace('.', ',') + ' u';
+    }
+
+    function getWindowedMystakeAlerts() {
+      const nowMs = Date.now();
+      const winDays = state.alertWindow === 'ALL' ? 0 : parseInt(state.alertWindow, 10);
+      const cutoffMs = winDays > 0 ? (nowMs - winDays * 86400000) : 0;
+      return allMystakeAlerts.filter((a) => {
+        if (state.sport !== 'ALL' && a.sp && a.sp !== state.sport) return false;
+        if (cutoffMs > 0) {
+          const tMs = parseIsoMs(a.ts || a.ko);
+          if (!isNaN(tMs) && tMs < cutoffMs) return false;
+        }
+        return true;
+      });
+    }
+
+    function computeAlertBucketStats(rows) {
+      let total = rows.length;
+      let resolved = 0;
+      let won = 0;
+      let lost = 0;
+      let voidCnt = 0;
+      let sumU = 0;
+      let sumEur = 0;
+      let sumStakeEur = 0;
+      let evSum = 0;
+      let evCnt = 0;
+      let pevSum = 0;
+      let pevCnt = 0;
+      let clvSum = 0;
+      let clvCnt = 0;
+      let clvBeat = 0;
+      for (let i = 0; i < rows.length; i++) {
+        const a = rows[i];
+        if (a.ev !== null && a.ev !== undefined) { evSum += Number(a.ev); evCnt++; }
+        if (a.pev !== null && a.pev !== undefined) { pevSum += Number(a.pev); pevCnt++; }
+        if (a.clv !== null && a.clv !== undefined) {
+          const cv = Number(a.clv);
+          clvSum += cv; clvCnt++;
+          if (cv > 0) clvBeat++;
+        }
+        if (isAlertResolved(a)) {
+          resolved++;
+          const ps = String(a.ps || '').toUpperCase();
+          if (ps === 'WON' || ps === 'HALF_WON') won++;
+          else if (ps === 'LOST' || ps === 'HALF_LOST') lost++;
+          else voidCnt++;
+          if (a.pu !== null && a.pu !== undefined) sumU += Number(a.pu);
+          if (a.pe !== null && a.pe !== undefined) {
+            sumEur += Number(a.pe);
+            sumStakeEur += (Number(a.st) > 0 ? Number(a.st) : 10);
+          }
+        }
+      }
+      const decided = won + lost;
+      return {
+        total: total,
+        resolved: resolved,
+        won: won,
+        lost: lost,
+        voidCnt: voidCnt,
+        hitPct: decided > 0 ? (won / decided) * 100 : null,
+        sumU: sumU,
+        yieldU: resolved > 0 ? (sumU / resolved) * 100 : 0,
+        sumEur: sumEur,
+        yieldEur: sumStakeEur > 0 ? (sumEur / sumStakeEur) * 100 : 0,
+        avgEv: evCnt > 0 ? (evSum / evCnt) : null,
+        avgPev: pevCnt > 0 ? (pevSum / pevCnt) : null,
+        avgClv: clvCnt > 0 ? (clvSum / clvCnt) : null,
+        clvCnt: clvCnt,
+        clvBeatRate: clvCnt > 0 ? (clvBeat / clvCnt) * 100 : null
+      };
+    }
+
+    function hideAlertsTooltip() {
+      const tip = document.getElementById('alerts-tooltip');
+      if (tip) tip.classList.add('hidden');
+    }
+
+    function showAlertsTooltip(dotEl, htmlContent) {
+      const tip = document.getElementById('alerts-tooltip');
+      const box = document.getElementById('alerts-chart-box');
+      if (!tip || !box || !dotEl) return;
+      tip.innerHTML = htmlContent;
+      tip.classList.remove('hidden');
+      const boxRect = box.getBoundingClientRect();
+      const dotRect = dotEl.getBoundingClientRect();
+      const relX = (dotRect.left - boxRect.left) + box.scrollLeft + 8;
+      const relY = (dotRect.top - boxRect.top) - 12;
+      const tipW = tip.offsetWidth || 240;
+      const maxX = Math.max(8, (box.scrollWidth || boxRect.width || 600) - tipW - 8);
+      tip.style.left = Math.max(8, Math.min(maxX, relX > maxX ? relX - tipW - 18 : relX)) + 'px';
+      tip.style.top = Math.max(8, relY - (tip.offsetHeight || 80)) + 'px';
+    }
+
+    function renderAlertsChart(windowedRows) {
+      const box = document.getElementById('alerts-chart-box');
+      if (!box) return;
+      const resolvedRows = windowedRows.filter((a) => isAlertResolved(a) && (state.alertUnit === 'EUR' ? (a.pe !== null && a.pe !== undefined) : (a.pu !== null && a.pu !== undefined)));
+      if (resolvedRows.length === 0) {
+        box.innerHTML = '<div id="alerts-tooltip" class="alerts-tooltip hidden"></div><div class="flex items-center justify-center h-64 text-xs font-mono text-[var(--muted-foreground)]">Aucune alerte MyStake résolue sur cette fenêtre. Le résolveur gratuit (365scores / LiveScore / ESPN) alimente automatiquement les courbes Paper.</div>';
+        return;
+      }
+
+      const isEur = state.alertUnit === 'EUR';
+      const valOf = (a) => Number(isEur ? a.pe : a.pu) || 0;
+
+      let cumTaken = 0;
+      let cumAll = 0;
+      let cumEligible = 0;
+      let cumFiltered = 0;
+      const pts = [];
+      let minY = 0;
+      let maxY = 0;
+
+      for (let i = 0; i < resolvedRows.length; i++) {
+        const a = resolvedRows[i];
+        const v = valOf(a);
+        const grp = getAlertCatMeta(a.cat).group;
+        cumAll += v;
+        if (grp === 'TAKEN') {
+          cumTaken += v;
+          cumEligible += v;
+        } else if (grp === 'MISSED') {
+          cumEligible += v;
+        } else if (grp === 'FILTERED') {
+          cumFiltered += v;
+        }
+        if (state.alertShowTaken) { if (cumTaken < minY) minY = cumTaken; if (cumTaken > maxY) maxY = cumTaken; }
+        if (state.alertShowAll) { if (cumAll < minY) minY = cumAll; if (cumAll > maxY) maxY = cumAll; }
+        if (state.alertShowEligible) { if (cumEligible < minY) minY = cumEligible; if (cumEligible > maxY) maxY = cumEligible; }
+        if (state.alertShowFiltered) { if (cumFiltered < minY) minY = cumFiltered; if (cumFiltered > maxY) maxY = cumFiltered; }
+        pts.push({
+          a: a,
+          taken: cumTaken,
+          all: cumAll,
+          eligible: cumEligible,
+          filtered: cumFiltered
+        });
+      }
+
+      const spanY = Math.max(maxY - minY, isEur ? 20 : 4);
+      const yMin = minY - spanY * 0.14;
+      const yMax = maxY + spanY * 0.16;
+      const W = Math.max(680, box.clientWidth || 960);
+      const H = 300;
+      const padL = 62;
+      const padR = 110;
+      const padT = 22;
+      const padB = 34;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const n = pts.length;
+      const xOf = (idx) => padL + (n <= 1 ? plotW / 2 : (idx / (n - 1)) * plotW);
+      const yOf = (val) => padT + ((yMax - val) / Math.max(yMax - yMin, 1e-6)) * plotH;
+
+      let gridSvg = '';
+      const ticks = 5;
+      for (let t = 0; t <= ticks; t++) {
+        const yv = yMin + (t / ticks) * (yMax - yMin);
+        const yy = yOf(yv);
+        const lbl = isEur ? fmtAxisEurJS(yv, true) : ((yv >= 0 ? '+' : '') + yv.toFixed(1).replace('.', ',') + ' u');
+        gridSvg += '<line x1="' + padL + '" y1="' + yy.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + yy.toFixed(1) + '" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>';
+        gridSvg += '<text x="' + (padL - 8) + '" y="' + (yy + 4).toFixed(1) + '" text-anchor="end" fill="#A1A1AA" font-size="10" font-family="Fira Code, monospace">' + lbl + '</text>';
+      }
+      const zeroY = yOf(0);
+      if (zeroY >= padT && zeroY <= H - padB) {
+        gridSvg += '<line x1="' + padL + '" y1="' + zeroY.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + zeroY.toFixed(1) + '" stroke="rgba(255,255,255,0.28)" stroke-dasharray="4 4" stroke-width="1"/>';
+      }
+
+      const seriesDefs = [
+        { key: 'all', show: state.alertShowAll, color: '#38bdf8', dash: '', label: 'Toutes' },
+        { key: 'eligible', show: state.alertShowEligible, color: '#a78bfa', dash: '5 4', label: 'Éligibles' },
+        { key: 'filtered', show: state.alertShowFiltered, color: '#fb7185', dash: '3 3', label: 'Rejetés' },
+        { key: 'taken', show: state.alertShowTaken, color: '#34d399', dash: '', label: 'Pris' }
+      ];
+
+      let pathsSvg = '';
+      let endLabelsSvg = '';
+      const lastPt = pts[pts.length - 1];
+      const usedEndYs = [];
+      for (let s = 0; s < seriesDefs.length; s++) {
+        const sd = seriesDefs[s];
+        if (!sd.show) continue;
+        let dStr = '';
+        for (let i = 0; i < pts.length; i++) {
+          const px = xOf(i).toFixed(1);
+          const py = yOf(pts[i][sd.key]).toFixed(1);
+          dStr += (i === 0 ? 'M' : 'L') + px + ',' + py;
+        }
+        const dashAttr = sd.dash ? (' stroke-dasharray="' + sd.dash + '"') : '';
+        pathsSvg += '<path d="' + dStr + '" fill="none" stroke="' + sd.color + '" stroke-width="2"' + dashAttr + ' stroke-linejoin="round" stroke-linecap="round"/>';
+        const endVal = lastPt[sd.key];
+        let ey = yOf(endVal) + 4;
+        for (let u = 0; u < usedEndYs.length; u++) {
+          if (Math.abs(ey - usedEndYs[u]) < 14) ey = usedEndYs[u] + 14;
+        }
+        usedEndYs.push(ey);
+        const endTxt = sd.label + ' ' + (isEur ? fmtEurJS(endVal, true) : fmtUnitsJS(endVal));
+        endLabelsSvg += '<text x="' + (W - padR + 8) + '" y="' + Math.min(H - 8, Math.max(14, ey)).toFixed(1) + '" fill="' + sd.color + '" font-size="10" font-family="Fira Code, monospace">' + escapeHtml(endTxt) + '</text>';
+      }
+
+      let hitCircles = '';
+      const stepHit = Math.max(1, Math.floor(n / 120));
+      for (let i = 0; i < pts.length; i++) {
+        if (i !== pts.length - 1 && (i % stepHit) !== 0) continue;
+        const p = pts[i];
+        const cx = xOf(i).toFixed(1);
+        const cy = yOf(p.all).toFixed(1);
+        hitCircles += '<circle cx="' + cx + '" cy="' + cy + '" r="8" fill="transparent" class="alerts-hit-dot" data-al-idx="' + i + '" style="cursor:pointer;"/>';
+      }
+
+      const firstLbl = fmtDateFR(pts[0].a.ts || pts[0].a.ko);
+      const lastLbl = fmtDateFR(lastPt.a.ts || lastPt.a.ko);
+      const xAxisSvg =
+        '<text x="' + padL + '" y="' + (H - 10) + '" fill="#A1A1AA" font-size="10" font-family="Fira Code, monospace">' + escapeHtml(firstLbl) + '</text>' +
+        '<text x="' + (W - padR) + '" y="' + (H - 10) + '" text-anchor="end" fill="#A1A1AA" font-size="10" font-family="Fira Code, monospace">' + escapeHtml(lastLbl) + ' (' + n + ' résolus)</text>';
+
+      box.innerHTML =
+        '<div id="alerts-tooltip" class="alerts-tooltip hidden"></div>' +
+        '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="' + H + '" style="min-width:680px;display:block;">' +
+        gridSvg + pathsSvg + endLabelsSvg + xAxisSvg + hitCircles +
+        '</svg>';
+
+      const dots = box.querySelectorAll('.alerts-hit-dot');
+      for (let k = 0; k < dots.length; k++) {
+        dots[k].addEventListener('mouseenter', function () {
+          const idx = parseInt(this.getAttribute('data-al-idx'), 10);
+          const p = pts[idx];
+          if (!p) return;
+          const a = p.a;
+          const cm = getAlertCatMeta(a.cat);
+          const clvStr = (a.clv !== null && a.clv !== undefined) ? fmtPctJS(a.clv, true) : 'n/d';
+          const scoreStr = a.psc ? (' · Score ' + escapeHtml(a.psc)) : '';
+          const tipHtml =
+            '<div class="font-semibold text-[var(--foreground)]">' + escapeHtml(a.m) + '</div>' +
+            '<div class="text-[var(--muted-foreground)] font-mono mt-0.5">' + escapeHtml(a.sel) + ' @ ' + fmtOddsJS(a.o || 0) + '</div>' +
+            '<div class="font-mono mt-1">' + escapeHtml(cm.shortLabel) + ' · ' + escapeHtml(a.ps || '') + scoreStr + ' · CLV ' + clvStr + '</div>' +
+            '<div class="font-mono mt-1 pt-1 border-t border-[var(--border)] text-[11px]">' +
+            '<span class="text-emerald-400">Pris ' + (isEur ? fmtEurJS(p.taken, true) : fmtUnitsJS(p.taken)) + '</span> · ' +
+            '<span class="text-sky-400">Toutes ' + (isEur ? fmtEurJS(p.all, true) : fmtUnitsJS(p.all)) + '</span>' +
+            '</div>';
+          showAlertsTooltip(this, tipHtml);
+        });
+        dots[k].addEventListener('mouseleave', hideAlertsTooltip);
+      }
+    }
+
+    function renderAlertsTab() {
+      updateAlertsTabBadge();
+      const winIds = ['7', '14', '30', 'ALL'];
+      for (let i = 0; i < winIds.length; i++) {
+        const bw = document.getElementById('al-win-' + winIds[i]);
+        if (bw) bw.className = 'ctrl-btn' + (state.alertWindow === winIds[i] ? ' active' : '');
+      }
+      const buU = document.getElementById('al-unit-U');
+      const buE = document.getElementById('al-unit-EUR');
+      if (buU) buU.className = 'ctrl-btn' + (state.alertUnit === 'U' ? ' active' : '');
+      if (buE) buE.className = 'ctrl-btn' + (state.alertUnit === 'EUR' ? ' active' : '');
+      const catSel = document.getElementById('alerts-cat-select');
+      if (catSel && catSel.value !== state.alertCat) catSel.value = state.alertCat;
+      const resSel = document.getElementById('alerts-res-select');
+      if (resSel && resSel.value !== state.alertRes) resSel.value = state.alertRes;
+      const sMap = [
+        ['al-ser-taken', state.alertShowTaken],
+        ['al-ser-all', state.alertShowAll],
+        ['al-ser-eligible', state.alertShowEligible],
+        ['al-ser-filtered', state.alertShowFiltered]
+      ];
+      for (let s = 0; s < sMap.length; s++) {
+        const sb = document.getElementById(sMap[s][0]);
+        if (sb) sb.className = 'alerts-series-pill' + (sMap[s][1] ? ' active' : '');
+      }
+
+      const windowed = getWindowedMystakeAlerts();
+      const metaBadge = document.getElementById('alerts-meta-badge');
+      if (metaBadge) metaBadge.textContent = windowed.length + ' alerte' + (windowed.length > 1 ? 's' : '');
+
+      const takenRows = windowed.filter((a) => getAlertCatMeta(a.cat).group === 'TAKEN');
+      const missedRows = windowed.filter((a) => getAlertCatMeta(a.cat).group === 'MISSED');
+      const filtRows = windowed.filter((a) => getAlertCatMeta(a.cat).group === 'FILTERED');
+      const isEur = state.alertUnit === 'EUR';
+
+      const kpiCards = [
+        ['taken', computeAlertBucketStats(takenRows)],
+        ['missed', computeAlertBucketStats(missedRows)],
+        ['filtered', computeAlertBucketStats(filtRows)],
+        ['all', computeAlertBucketStats(windowed)]
+      ];
+      for (let k = 0; k < kpiCards.length; k++) {
+        const key = kpiCards[k][0];
+        const st = kpiCards[k][1];
+        const cntEl = document.getElementById('al-kpi-' + key + '-cnt');
+        const pnlEl = document.getElementById('al-kpi-' + key + '-pnl');
+        const subEl = document.getElementById('al-kpi-' + key + '-sub');
+        if (cntEl) cntEl.textContent = st.resolved + ' / ' + st.total;
+        if (pnlEl) {
+          const pv = isEur ? st.sumEur : st.sumU;
+          pnlEl.textContent = isEur ? fmtEurJS(pv, true) : fmtUnitsJS(pv);
+          pnlEl.className = 'text-xl font-semibold mt-1.5 font-mono whitespace-nowrap kpi-display ' + (pv >= 0 ? 'text-emerald-400' : 'text-rose-400');
+        }
+        if (subEl) {
+          const yv = isEur ? st.yieldEur : st.yieldU;
+          const clvPart = st.avgClv !== null ? ('CLV ' + fmtPctJS(st.avgClv, true) + ' (' + st.clvCnt + ')') : 'CLV n/d';
+          if (key === 'all') {
+            const cov = st.total > 0 ? Math.round((st.resolved / st.total) * 100) : 0;
+            subEl.textContent = 'Couverture : ' + cov + ' % · ' + clvPart;
+          } else {
+            subEl.textContent = 'Yield ' + fmtPctJS(yv, true) + ' · ' + clvPart;
+          }
+        }
+      }
+
+      renderAlertsChart(windowed);
+
+      // Synthèse par catégorie
+      const catOrder = ['TAKEN', 'LOW_BALANCE', 'SLEEP_MODE', 'LOGGED_OUT', 'EXEC_FAILED', 'PINNACLE_FILTERED', 'STRATEGY_FILTERED', 'EXPOSURE_CAP', 'PENDING_EXEC'];
+      const catTbody = document.getElementById('alerts-cat-tbody');
+      if (catTbody) {
+        let catHtml = '';
+        for (let c = 0; c < catOrder.length; c++) {
+          const ck = catOrder[c];
+          const crows = windowed.filter((a) => String(a.cat || 'PENDING_EXEC').toUpperCase() === ck);
+          if (crows.length === 0) continue;
+          const st = computeAlertBucketStats(crows);
+          const cm = getAlertCatMeta(ck);
+          const uCls = st.sumU >= 0 ? 'text-emerald-400' : 'text-rose-400';
+          const eCls = st.sumEur >= 0 ? 'text-emerald-400' : 'text-rose-400';
+          catHtml += '<tr>' +
+            '<td class="p-2.5 whitespace-nowrap"><span class="px-2 py-0.5 rounded border text-[11px] ' + cm.cls + '">' + escapeHtml(cm.label) + '</span></td>' +
+            '<td class="p-2.5 text-right">' + st.total + '</td>' +
+            '<td class="p-2.5 text-right">' + st.resolved + '</td>' +
+            '<td class="p-2.5 text-center whitespace-nowrap">' + st.won + ' / ' + st.lost + ' / ' + st.voidCnt + '</td>' +
+            '<td class="p-2.5 text-right">' + (st.hitPct !== null ? fmtPctJS(st.hitPct, false) : '—') + '</td>' +
+            '<td class="p-2.5 text-right ' + uCls + '">' + fmtUnitsJS(st.sumU) + '</td>' +
+            '<td class="p-2.5 text-right ' + uCls + '">' + fmtPctJS(st.yieldU, true) + '</td>' +
+            '<td class="p-2.5 text-right ' + eCls + '">' + fmtEurJS(st.sumEur, true) + '</td>' +
+            '<td class="p-2.5 text-right">' + (st.avgEv !== null ? fmtPctJS(st.avgEv, true) : '—') + '</td>' +
+            '<td class="p-2.5 text-right">' + (st.avgPev !== null ? fmtPctJS(st.avgPev, true) : '—') + '</td>' +
+            '<td class="p-2.5 text-right">' + (st.avgClv !== null ? fmtPctJS(st.avgClv, true) : '—') + '</td>' +
+            '</tr>';
+        }
+        catTbody.innerHTML = catHtml || '<tr><td colspan="11" class="p-4 text-center text-[var(--muted-foreground)]">Aucune alerte MyStake enregistrée.</td></tr>';
+      }
+
+      // Journal détaillé filtré
+      const qLow = String(state.alertSearch || '').trim().toLowerCase();
+      const filtered = windowed.filter((a) => {
+        const cUp = String(a.cat || 'PENDING_EXEC').toUpperCase();
+        const grp = getAlertCatMeta(cUp).group;
+        if (state.alertCat === 'MISSED' && grp !== 'MISSED') return false;
+        else if (state.alertCat === 'FILTERED' && grp !== 'FILTERED') return false;
+        else if (state.alertCat !== 'ALL' && state.alertCat !== 'MISSED' && state.alertCat !== 'FILTERED' && cUp !== state.alertCat) return false;
+        const psUp = String(a.ps || '').toUpperCase();
+        const resOk = isAlertResolved(a);
+        if (state.alertRes === 'RESOLVED' && !resOk) return false;
+        if (state.alertRes === 'WON' && psUp !== 'WON' && psUp !== 'HALF_WON') return false;
+        if (state.alertRes === 'LOST' && psUp !== 'LOST' && psUp !== 'HALF_LOST') return false;
+        if (state.alertRes === 'VOID' && psUp !== 'VOID' && psUp !== 'PUSH') return false;
+        if (state.alertRes === 'PENDING' && resOk) return false;
+        if (qLow) {
+          const hay = (String(a.m || '') + ' ' + String(a.sel || '') + ' ' + String(a.fr || '') + ' ' + String(a.sp || '')).toLowerCase();
+          if (hay.indexOf(qLow) === -1) return false;
+        }
+        return true;
+      });
+
+      const logCnt = document.getElementById('alerts-log-count');
+      const maxRows = 250;
+      const shown = filtered.slice(-maxRows).reverse();
+      if (logCnt) logCnt.textContent = shown.length + ' / ' + filtered.length + ' affichée(s)';
+
+      const logTbody = document.getElementById('alerts-log-tbody');
+      if (logTbody) {
+        let htmlRows = '';
+        for (let i = 0; i < shown.length; i++) {
+          const a = shown[i];
+          const cm = getAlertCatMeta(a.cat);
+          const psUp = String(a.ps || '').toUpperCase();
+          let resBadge = '<span class="text-[var(--muted-foreground)]">En attente</span>';
+          if (psUp === 'WON' || psUp === 'HALF_WON') resBadge = '<span class="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">' + escapeHtml(psUp) + '</span>';
+          else if (psUp === 'LOST' || psUp === 'HALF_LOST') resBadge = '<span class="px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-400 border border-rose-500/20">' + escapeHtml(psUp) + '</span>';
+          else if (psUp === 'VOID' || psUp === 'PUSH') resBadge = '<span class="px-1.5 py-0.5 rounded bg-slate-500/10 text-slate-300 border border-slate-500/20">' + escapeHtml(psUp) + '</span>';
+          else if (psUp === 'UNRESOLVED') resBadge = '<span class="px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20">N/D</span>';
+          const pnlVal = isEur ? a.pe : a.pu;
+          const pnlStr = (pnlVal !== null && pnlVal !== undefined) ? (isEur ? fmtEurJS(pnlVal, true) : fmtUnitsJS(pnlVal)) : '—';
+          const pnlCls = (pnlVal !== null && pnlVal !== undefined) ? (Number(pnlVal) >= 0 ? 'text-emerald-400' : 'text-rose-400') : 'text-[var(--muted-foreground)]';
+          const srcTitle = a.psrc ? ('Source : ' + a.psrc) : '';
+          htmlRows += '<tr>' +
+            '<td class="p-2.5 whitespace-nowrap text-[var(--muted-foreground)]">' + escapeHtml(fmtDateFR(a.ts || a.ko)) + '</td>' +
+            '<td class="p-2.5 whitespace-nowrap">' + escapeHtml(a.sp || '—') + '</td>' +
+            '<td class="p-2.5 min-w-[200px]"><div class="font-sans text-[var(--foreground)] font-medium">' + escapeHtml(a.m) + '</div><div class="text-[11px] text-[var(--muted-foreground)]">' + escapeHtml(a.sel) + (a.fr ? (' · ' + escapeHtml(a.fr.slice(0, 56))) : '') + '</div></td>' +
+            '<td class="p-2.5 text-right whitespace-nowrap">' + (a.o ? fmtOddsJS(a.o) : '—') + '</td>' +
+            '<td class="p-2.5 text-right whitespace-nowrap">' + (a.ev !== null && a.ev !== undefined ? fmtPctJS(a.ev, true) : '—') + '</td>' +
+            '<td class="p-2.5 text-right whitespace-nowrap">' + (a.pev !== null && a.pev !== undefined ? fmtPctJS(a.pev, true) : '—') + '</td>' +
+            '<td class="p-2.5 text-right whitespace-nowrap">' + (a.clv !== null && a.clv !== undefined ? fmtPctJS(a.clv, true) : '—') + '</td>' +
+            '<td class="p-2.5 text-center whitespace-nowrap"><span class="px-1.5 py-0.5 rounded border text-[10px] ' + cm.cls + '">' + escapeHtml(cm.shortLabel) + '</span></td>' +
+            '<td class="p-2.5 text-center whitespace-nowrap" title="' + escapeHtml(srcTitle) + '">' + escapeHtml(a.psc || '—') + '</td>' +
+            '<td class="p-2.5 text-center whitespace-nowrap">' + resBadge + '</td>' +
+            '<td class="p-2.5 text-right whitespace-nowrap ' + pnlCls + '">' + pnlStr + '</td>' +
+            '</tr>';
+        }
+        logTbody.innerHTML = htmlRows || '<tr><td colspan="11" class="p-4 text-center text-[var(--muted-foreground)]">Aucune alerte ne correspond aux filtres.</td></tr>';
+      }
     }
 
     function hideChartTooltip(forceUnpin) {
@@ -4716,13 +5494,15 @@
       const keepStyle = state.chartStyle;
       const keepTf = state.candleTf;
       const keepCompact = state.candleCompact;
+      const keepMainTab = state.mainTab;
       state = Object.assign({}, DEFAULT_STATE, {
         autoRefresh: keepAuto,
         quantLabOpen: keepLab,
         showDots: keepDots,
         chartStyle: keepStyle,
         candleTf: keepTf,
-        candleCompact: keepCompact
+        candleCompact: keepCompact,
+        mainTab: keepMainTab
       });
       triggerKpiSwapBlur();
       updateDashboard();
@@ -5012,6 +5792,12 @@
       allPending.length = 0;
       for (let j = 0; j < payload.pending_bets.length; j++) {
         allPending.push(payload.pending_bets[j]);
+      }
+      if (Array.isArray(payload.mystake_alerts)) {
+        allMystakeAlerts.length = 0;
+        for (let ma = 0; ma < payload.mystake_alerts.length; ma++) {
+          allMystakeAlerts.push(payload.mystake_alerts[ma]);
+        }
       }
 
       const km = (payload.kpis_meta && typeof payload.kpis_meta === 'object') ? payload.kpis_meta : {};
@@ -5601,7 +6387,11 @@
     function scheduleChartResize() {
       if (_resizeTimer) clearTimeout(_resizeTimer);
       _resizeTimer = setTimeout(() => {
-        if (_lastTraj) renderChart(_lastTraj);
+        if (state.mainTab === 'alerts') {
+          renderAlertsTab();
+        } else if (_lastTraj) {
+          renderChart(_lastTraj);
+        }
         updatePortfolioClipOverlay();
       }, 90);
     }
@@ -5611,6 +6401,7 @@
       if (urlCode) saveAccessCode(urlCode);
 
       updateDashboard();
+      syncMainTabUi();
       setTimeout(updatePortfolioClipOverlay, 60);
       if (document.fonts && document.fonts.ready) {
         document.fonts.ready.then(() => {
